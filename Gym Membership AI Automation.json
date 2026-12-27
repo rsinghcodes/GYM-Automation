@@ -1,0 +1,2544 @@
+{
+  "name": "Gym Membership AI Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Gym Membership",
+        "formDescription": "Fill in your details",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Full Name",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "WhatsApp Number",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "WhatsApp reminders",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "I agree"
+                  }
+                ]
+              },
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "bfd4df71-cd25-4e98-a7ba-dba6a11700d8",
+      "name": "Signup Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "bac751b6-c443-4e67-91db-c31728f964c8"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1qiTyMJYtZDpLnQBq-q5QmZpt_p62nq3xwJ6WNNPzDkU",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Plans",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "d3af44c6-1042-4ac3-9e3d-d586a202fe9e",
+      "name": "Read Plans Signup",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        0
+      ],
+      "executeOnce": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "gudMRT6ZtyOEAFHi",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const o=$input.all().map(i=>i.json).filter(p=>p.Plan&&Number(p.Months)>0&&p.Active!=='No').map(p=>({option:String(p.Plan).trim()}));\nreturn [{json:{fields:[{fieldLabel:'Plan',fieldType:'dropdown',fieldOptions:{values:o},requiredField:true}]}}];"
+      },
+      "id": "3164e470-ea63-44f1-8585-262e92766af0",
+      "name": "Build Plan Field",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "defineForm": "json",
+        "jsonOutput": "={{ JSON.stringify($json.fields) }}",
+        "options": {}
+      },
+      "id": "e4799408-84c1-4232-88f8-11b2ad431828",
+      "name": "Plan Page",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 1,
+      "position": [
+        656,
+        0
+      ],
+      "webhookId": "52b58bd3-ade2-4594-b214-652a5f56ea0e"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1qiTyMJYtZDpLnQBq-q5QmZpt_p62nq3xwJ6WNNPzDkU",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1107661670,
+          "mode": "list",
+          "cachedResultName": "Members",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1qiTyMJYtZDpLnQBq-q5QmZpt_p62nq3xwJ6WNNPzDkU/edit#gid=1107661670"
+        },
+        "options": {}
+      },
+      "id": "28b2a64d-f733-434f-b2b8-8d836903aca9",
+      "name": "Read for Signup",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        880,
+        0
+      ],
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "gudMRT6ZtyOEAFHi",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const plans=$('Read Plans Signup').all().map(i=>i.json);\nconst digits=v=>{let d=String(v||'').replace(/\\D/g,'').replace(/^0+/,'');return d.length===10?'91'+d:d;};\nconst parse=s=>{s=String(s||'').trim();let m=s.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})$/);if(m)return Date.UTC(+m[1],m[2]-1,+m[3]);m=s.match(/^(\\d{1,2})[\\/-](\\d{1,2})[\\/-](\\d{4})$/);return m?Date.UTC(+m[3],m[2]-1,+m[1]):null;};\nconst expiry=r=>{const s=parse(r['Start Date']),n=Number(plan(r['Plan'])?.Months);if(s===null||!n)return null;const d=new Date(s),day=d.getUTCDate();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+n);const last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();d.setUTCDate(Math.min(day,last));return d.getTime();};\nconst iso=t=>new Date(t).toISOString().slice(0,10);\nconst plan=n=>plans.find(p=>String(p.Plan).trim()===String(n).trim());\nconst today=$now.setZone('Asia/Kolkata').toFormat('yyyy-MM-dd');\nconst f=$('Signup Form').first().json;\nconst num=digits(f['WhatsApp Number']);\nconst latest=(rows,num)=>rows.filter(x=>digits(x['WhatsApp Number'])===num).pop();\nconst INACTIVE_DAYS=60;\nconst lapsed=r=>{const e=expiry(r)??parse(r['Expiry Date']);return r['Payment Status']==='Paid'&&e!==null&&(parse(today)-e)/86400000>INACTIVE_DAYS;};\nif(num.length<11||num.length>15) return [{json:{skip:true}}];\nconst name=f['Full Name'].trim(),chosen=$('Plan Page').first().json['Plan'];\nconst r=latest($input.all().map(i=>i.json),num);\nif(r&&!lapsed(r)){\n const u={row_number:r.row_number,'Name':name};\n if(r['Payment Status']!=='Paid'){u['Plan']=chosen;u['Start Date']=today;}\n return [{json:u}];\n}\nreturn [{json:{'Name':name,'WhatsApp Number':num,'Plan':chosen,'Start Date':today,'Expiry Date':'','Payment Status':'Pending','Last Reminder Sent':'','Opt Out':'No'}}];"
+      },
+      "id": "cd27725d-9583-40b3-ae2e-726bbb02be3f",
+      "name": "Prepare Member",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1104,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d",
+              "leftValue": "={{ $json.skip }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "51c4981c-45ce-496a-bdce-1c0ff9d363e8",
+      "name": "Already Registered?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1328,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1qiTyMJYtZDpLnQBq-q5QmZpt_p62nq3xwJ6WNNPzDkU",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1107661670,
+          "mode": "list",
+          "cachedResultName": "Members",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1qiTyMJYtZDpLnQBq-q5QmZpt_p62nq3xwJ6WNNPzDkU/edit#gid=1107661670"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "WhatsApp Number",
+              "displayName": "WhatsApp Number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Plan",
+              "displayName": "Plan",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Start Date",
+              "displayName": "Start Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Expiry Date",
+              "displayName": "Expiry Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Payment Status",
+              "displayName": "Payment Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Last Reminder Sent",
+              "displayName": "Last Reminder Sent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Opt Out",
+              "displayName": "Opt Out",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "beeb1ef5-974e-4023-bde8-a3badec170b2",
+      "name": "Add Member",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1536,
+        64
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "gudMRT6ZtyOEAFHi",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "Thank you",
+        "completionMessage": "Details received. Please confirm any pending payment at the gym desk.",
+        "options": {}
+      },
+      "id": "0c7127d6-441e-4774-a709-ceb188298cbe",
+      "name": "Done Page",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 1,
+      "position": [
+        1760,
+        0
+      ],
+      "webhookId": "7a04990f-c28b-4803-a513-1bde2e09890b"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 10
+            }
+          ]
+        }
+      },
+      "id": "30f06eaa-67a3-44b6-8c0c-08ce65a82af2",
+      "name": "Every Day 10 AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0",
+              "name": "gymName",
+              "value": "Your Gym Name",
+              "type": "string"
+            },
+            {
+              "id": "1",
+              "name": "ownerNumber",
+              "value": "91XXXXXXXXXX",
+              "type": "string"
+            },
+            {
+              "id": "2",
+              "name": "payLink",
+              "value": "your-upi-id@bank",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "beb3b4df-9df0-4a67-a8ca-feee9257b670",
+      "name": "Gym Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1qiTyMJYtZDpLnQBq-q5QmZpt_p62nq3xwJ6WNNPzDkU",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 750816866,
+          "mode": "list",
+          "cachedResultName": "Plans",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1qiTyMJYtZDpLnQBq-q5QmZpt_p62nq3xwJ6WNNPzDkU/edit#gid=750816866"
+        },
+        "options": {}
+      },
+      "id": "85173746-c39b-4bed-9eb6-9d188be78924",
+      "name": "Read Plans Daily",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        368,
+        656
+      ],
+      "executeOnce": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "gudMRT6ZtyOEAFHi",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1qiTyMJYtZDpLnQBq-q5QmZpt_p62nq3xwJ6WNNPzDkU",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1107661670,
+          "mode": "list",
+          "cachedResultName": "Members",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1qiTyMJYtZDpLnQBq-q5QmZpt_p62nq3xwJ6WNNPzDkU/edit#gid=1107661670"
+        },
+        "options": {}
+      },
+      "id": "6bae1f44-b872-4087-835b-bb60d8d33d5b",
+      "name": "Read Members",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        480,
+        496
+      ],
+      "executeOnce": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "gudMRT6ZtyOEAFHi",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const plans=$('Read Plans Daily').all().map(i=>i.json);\nconst digits=v=>{let d=String(v||'').replace(/\\D/g,'').replace(/^0+/,'');return d.length===10?'91'+d:d;};\nconst parse=s=>{s=String(s||'').trim();let m=s.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})$/);if(m)return Date.UTC(+m[1],m[2]-1,+m[3]);m=s.match(/^(\\d{1,2})[\\/-](\\d{1,2})[\\/-](\\d{4})$/);return m?Date.UTC(+m[3],m[2]-1,+m[1]):null;};\nconst expiry=r=>{const s=parse(r['Start Date']),n=Number(plan(r['Plan'])?.Months);if(s===null||!n)return null;const d=new Date(s),day=d.getUTCDate();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+n);const last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();d.setUTCDate(Math.min(day,last));return d.getTime();};\nconst iso=t=>new Date(t).toISOString().slice(0,10);\nconst plan=n=>plans.find(p=>String(p.Plan).trim()===String(n).trim());\nconst today=$now.setZone('Asia/Kolkata').toFormat('yyyy-MM-dd');\nreturn $input.all().filter(i=>expiry(i.json)!==null).map(i=>({json:{row_number:i.json.row_number,'Expiry Date':iso(expiry(i.json))}}));"
+      },
+      "id": "85f2761d-7c55-45cd-977b-5d072c60b306",
+      "name": "Set Expiry Dates",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1qiTyMJYtZDpLnQBq-q5QmZpt_p62nq3xwJ6WNNPzDkU",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1107661670,
+          "mode": "list",
+          "cachedResultName": "Members",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1qiTyMJYtZDpLnQBq-q5QmZpt_p62nq3xwJ6WNNPzDkU/edit#gid=1107661670"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "row_number"
+          ],
+          "schema": [
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "WhatsApp Number",
+              "displayName": "WhatsApp Number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Plan",
+              "displayName": "Plan",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Start Date",
+              "displayName": "Start Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Expiry Date",
+              "displayName": "Expiry Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Payment Status",
+              "displayName": "Payment Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Last Reminder Sent",
+              "displayName": "Last Reminder Sent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Opt Out",
+              "displayName": "Opt Out",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "c1c2840e-ebc1-4159-b92d-a67f019d9209",
+      "name": "Save Expiry Dates",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        960,
+        800
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "gudMRT6ZtyOEAFHi",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const plans=$('Read Plans Daily').all().map(i=>i.json);\nconst digits=v=>{let d=String(v||'').replace(/\\D/g,'').replace(/^0+/,'');return d.length===10?'91'+d:d;};\nconst parse=s=>{s=String(s||'').trim();let m=s.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})$/);if(m)return Date.UTC(+m[1],m[2]-1,+m[3]);m=s.match(/^(\\d{1,2})[\\/-](\\d{1,2})[\\/-](\\d{4})$/);return m?Date.UTC(+m[3],m[2]-1,+m[1]):null;};\nconst expiry=r=>{const s=parse(r['Start Date']),n=Number(plan(r['Plan'])?.Months);if(s===null||!n)return null;const d=new Date(s),day=d.getUTCDate();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+n);const last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();d.setUTCDate(Math.min(day,last));return d.getTime();};\nconst iso=t=>new Date(t).toISOString().slice(0,10);\nconst plan=n=>plans.find(p=>String(p.Plan).trim()===String(n).trim());\nconst today=$now.setZone('Asia/Kolkata').toFormat('yyyy-MM-dd');\nconst s=$('Gym Settings').first().json;const out=[];\nconst latest=(rows,num)=>rows.filter(x=>digits(x['WhatsApp Number'])===num).pop();\nconst rows=$input.all().map(i=>i.json);\nfor(const r of rows){\n if(latest(rows,digits(r['WhatsApp Number']))!==r) continue;\n const e=expiry(r); const pending=r['Payment Status']==='Pending';\n if(e===null||(!pending&&r['Payment Status']!=='Paid')) continue;\n const left=Math.round((e-parse(today))/86400000);\n const inPeriod=parse(r['Start Date'])<=parse(today)&&left>=0;\n if(!(pending?inPeriod:[7,3,0,-3].includes(left))||r['Last Reminder Sent']===today) continue;\n const num=digits(r['WhatsApp Number']); if(num.length<11) continue;\n out.push({json:{pending,row:r.row_number,num,name:r['Name'],plan:r['Plan'],expiry:iso(e),left,optOut:r['Opt Out']==='Yes',amount:plan(r['Plan']).Price}});\n}\nreturn out;"
+      },
+      "id": "b7b6687c-da5c-4a8e-86f0-4cb7ad01f61c",
+      "name": "Find Due Members",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map((i,n)=>({json:i.json,pairedItem:n})).filter(i=>!i.json.optOut);"
+      },
+      "id": "8eda9e79-6d12-46a2-97a9-888ccfd6b451",
+      "name": "Not Opted Out",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Write ONE friendly sentence (max 20 words, no line breaks, no prices, dates or links) encouraging a gym member to renew. Name: {{ $json.name }}. Days left: {{ $json.left }} (negative means expired). Reply with the sentence only."
+      },
+      "id": "7fda90ed-32b2-412b-8bc5-3ca1bcb1f59b",
+      "name": "Write Reminder",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.4,
+      "position": [
+        1200,
+        496
+      ],
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-4-helium",
+        "options": {}
+      },
+      "id": "f5baf6fe-ae92-4cb5-bbc6-bdb837363fcc",
+      "name": "Write Reminder Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        704
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "9CTRyd2a1INwCS7z",
+          "name": "Google Gemini account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "phoneNumberId": "PASTE_PHONE_NUMBER_ID",
+        "recipientPhoneNumber": "={{ $('Not Opted Out').item.json.num }}",
+        "template": "gym_renewal_reminder|en",
+        "components": {
+          "component": [
+            {
+              "bodyParameters": {
+                "parameter": [
+                  {
+                    "text": "={{ $('Not Opted Out').item.json.name }}"
+                  },
+                  {
+                    "text": "={{ $('Not Opted Out').item.json.plan }}"
+                  },
+                  {
+                    "text": "={{ $('Not Opted Out').item.json.expiry }}"
+                  },
+                  {
+                    "text": "={{ $('Not Opted Out').item.json.amount }}"
+                  },
+                  {
+                    "text": "={{ $('Gym Settings').first().json.payLink }}"
+                  },
+                  {
+                    "text": "={{ $json.text.replace(/\\s+/g,' ').trim() }}"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "id": "13034f2d-f1a5-4aa9-959b-b77e8f358eab",
+      "name": "Remind Member",
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1,
+      "position": [
+        1520,
+        496
+      ],
+      "retryOnFail": true,
+      "webhookId": "af6c66cf-4861-44b9-bd52-20d98afdce31",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const plans=$('Read Plans Daily').all().map(i=>i.json);\nconst digits=v=>{let d=String(v||'').replace(/\\D/g,'').replace(/^0+/,'');return d.length===10?'91'+d:d;};\nconst parse=s=>{s=String(s||'').trim();let m=s.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})$/);if(m)return Date.UTC(+m[1],m[2]-1,+m[3]);m=s.match(/^(\\d{1,2})[\\/-](\\d{1,2})[\\/-](\\d{4})$/);return m?Date.UTC(+m[3],m[2]-1,+m[1]):null;};\nconst expiry=r=>{const s=parse(r['Start Date']),n=Number(plan(r['Plan'])?.Months);if(s===null||!n)return null;const d=new Date(s),day=d.getUTCDate();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+n);const last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();d.setUTCDate(Math.min(day,last));return d.getTime();};\nconst iso=t=>new Date(t).toISOString().slice(0,10);\nconst plan=n=>plans.find(p=>String(p.Plan).trim()===String(n).trim());\nconst today=$now.setZone('Asia/Kolkata').toFormat('yyyy-MM-dd');\nreturn $input.all().map((x,i)=>({json:{row_number:$('Not Opted Out').itemMatching(i).json.row,'Last Reminder Sent':today}}));"
+      },
+      "id": "35da732c-f5da-44c6-90d5-774a3d8cc317",
+      "name": "Mark Sent",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1qiTyMJYtZDpLnQBq-q5QmZpt_p62nq3xwJ6WNNPzDkU",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1107661670,
+          "mode": "list",
+          "cachedResultName": "Members",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1qiTyMJYtZDpLnQBq-q5QmZpt_p62nq3xwJ6WNNPzDkU/edit#gid=1107661670"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "row_number"
+          ],
+          "schema": [
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "WhatsApp Number",
+              "displayName": "WhatsApp Number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Plan",
+              "displayName": "Plan",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Start Date",
+              "displayName": "Start Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Expiry Date",
+              "displayName": "Expiry Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Payment Status",
+              "displayName": "Payment Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Last Reminder Sent",
+              "displayName": "Last Reminder Sent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Opt Out",
+              "displayName": "Opt Out",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "166ab287-963f-4622-9699-5c2ebd1aa10e",
+      "name": "Save Reminder Date",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2000,
+        496
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "gudMRT6ZtyOEAFHi",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const t=$input.all().map(i=>`${i.json.name} (${i.json.num}): ${i.json.pending?'payment pending, expires':i.json.left<0?'expired':'expires'} ${i.json.expiry}`);\nreturn [{json:{summary:(t.length+' due. '+t.join('; ')).slice(0,900)}}];"
+      },
+      "id": "0dad71c2-d375-4425-9b7e-591130d55689",
+      "name": "Owner Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "phoneNumberId": "PASTE_PHONE_NUMBER_ID",
+        "recipientPhoneNumber": "={{ $('Gym Settings').first().json.ownerNumber }}",
+        "template": "gym_owner_summary|en",
+        "components": {
+          "component": [
+            {
+              "bodyParameters": {
+                "parameter": [
+                  {
+                    "text": "={{ $json.summary }}"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "id": "a027624f-d395-449c-8c57-1014c055cc60",
+      "name": "Notify Owner",
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        208
+      ],
+      "retryOnFail": true,
+      "webhookId": "18150f21-03c2-4722-be70-a1feb3821678"
+    },
+    {
+      "parameters": {
+        "updates": [
+          "messages"
+        ],
+        "options": {}
+      },
+      "id": "e500f598-d3b9-4ab6-831f-793ac1ac9645",
+      "name": "Member Reply",
+      "type": "n8n-nodes-base.whatsAppTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        1200
+      ],
+      "webhookId": "00453915-097e-49e2-934f-bb4a921238d6"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "PASTE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Plans"
+        },
+        "options": {}
+      },
+      "id": "d3990c00-3c78-478f-9e48-055fa4969247",
+      "name": "Read Plans Reply",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        160,
+        1344
+      ],
+      "executeOnce": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "gudMRT6ZtyOEAFHi",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "PASTE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Members"
+        },
+        "options": {}
+      },
+      "id": "6628ef8a-eb0e-4e0b-8e6f-2a269b1e7101",
+      "name": "Read for Reply",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        320,
+        1200
+      ],
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const plans=$('Read Plans Reply').all().map(i=>i.json);\nconst digits=v=>{let d=String(v||'').replace(/\\D/g,'').replace(/^0+/,'');return d.length===10?'91'+d:d;};\nconst parse=s=>{s=String(s||'').trim();let m=s.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})$/);if(m)return Date.UTC(+m[1],m[2]-1,+m[3]);m=s.match(/^(\\d{1,2})[\\/-](\\d{1,2})[\\/-](\\d{4})$/);return m?Date.UTC(+m[3],m[2]-1,+m[1]):null;};\nconst expiry=r=>{const s=parse(r['Start Date']),n=Number(plan(r['Plan'])?.Months);if(s===null||!n)return null;const d=new Date(s),day=d.getUTCDate();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+n);const last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();d.setUTCDate(Math.min(day,last));return d.getTime();};\nconst iso=t=>new Date(t).toISOString().slice(0,10);\nconst plan=n=>plans.find(p=>String(p.Plan).trim()===String(n).trim());\nconst today=$now.setZone('Asia/Kolkata').toFormat('yyyy-MM-dd');\nconst m=$('Member Reply').first().json.messages?.[0];\nif(!m?.text) return [];\nconst latest=(rows,num)=>rows.filter(x=>digits(x['WhatsApp Number'])===num).pop();\nconst r=latest($input.all().map(i=>i.json),m.from);\nif(!r) return [];\nconst e=expiry(r);\nreturn [{json:{from:m.from,row:r.row_number,text:m.text.body,stop:m.text.body.trim().toUpperCase()==='STOP',name:r['Name'],plan:r['Plan'],expiry:e===null?'unknown':iso(e),status:r['Payment Status']}}];"
+      },
+      "id": "6bbcf3e1-0a75-44e4-a0b4-4fff144aef58",
+      "name": "Match Member",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        1200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "s",
+              "leftValue": "={{ $json.stop }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "974ad8c9-4fc4-4881-b060-382b2b48db03",
+      "name": "Is STOP?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        720,
+        1200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{json:{row_number:$input.first().json.row,'Opt Out':'Yes'}}];"
+      },
+      "id": "27ab413e-661d-4fbe-abc4-492ab78eeecb",
+      "name": "Opt Out Row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        1104
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "PASTE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Members"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "row_number"
+          ],
+          "schema": []
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "bbee7059-9f01-4e56-9daa-ee2ac8b90f2b",
+      "name": "Save Opt Out",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1200,
+        1104
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a gym's WhatsApp assistant. Answer briefly in the member's language, using only these facts. Name: {{ $json.name }}; plan: {{ $json.plan }}; expiry: {{ $json.expiry }}; payment: {{ $json.status }}. Never confirm a payment or promise discounts; say the owner will check. Member's message: {{ $json.text }}"
+      },
+      "id": "fd4e1402-4960-43c2-ab34-63b56035410d",
+      "name": "AI Answer",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.4,
+      "position": [
+        960,
+        1296
+      ],
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-4-helium",
+        "options": {}
+      },
+      "id": "459e6ff1-1189-45ec-905b-237784581120",
+      "name": "AI Answer Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        960,
+        1504
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "9CTRyd2a1INwCS7z",
+          "name": "Google Gemini account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "PASTE_PHONE_NUMBER_ID",
+        "recipientPhoneNumber": "={{ $('Match Member').first().json.from }}",
+        "textBody": "={{ $json.text }}",
+        "additionalFields": {}
+      },
+      "id": "fb13450d-a28a-4266-98d6-79b05c5c17a7",
+      "name": "Send Answer",
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1,
+      "position": [
+        1280,
+        1296
+      ],
+      "webhookId": "b84d6062-6fed-4f76-839e-642f9eb5d1ff"
+    },
+    {
+      "parameters": {
+        "formTitle": "Renew Membership",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "WhatsApp Number",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c54fae15-4134-444e-8978-1e033f7c7029",
+      "name": "Renew Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        1808
+      ],
+      "webhookId": "5ddfdac6-8b26-4682-920d-7b75e40ee2bb"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "PASTE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Members"
+        },
+        "options": {}
+      },
+      "id": "6507e410-ef91-4d54-858f-c614dc7312e4",
+      "name": "Read for Renewal",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        1808
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const digits=v=>{let d=String(v||'').replace(/\\D/g,'').replace(/^0+/,'');return d.length===10?'91'+d:d;};\nconst parse=s=>{s=String(s||'').trim();let m=s.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})$/);if(m)return Date.UTC(+m[1],m[2]-1,+m[3]);m=s.match(/^(\\d{1,2})[\\/-](\\d{1,2})[\\/-](\\d{4})$/);return m?Date.UTC(+m[3],m[2]-1,+m[1]):null;};\nconst expiry=r=>{const s=parse(r['Start Date']),n=Number(plan(r['Plan'])?.Months);if(s===null||!n)return null;const d=new Date(s),day=d.getUTCDate();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+n);const last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();d.setUTCDate(Math.min(day,last));return d.getTime();};\nconst iso=t=>new Date(t).toISOString().slice(0,10);\nconst plan=n=>plans.find(p=>String(p.Plan).trim()===String(n).trim());\nconst today=$now.setZone('Asia/Kolkata').toFormat('yyyy-MM-dd');\nconst num=digits($('Renew Form').first().json['WhatsApp Number']);\nconst latest=(rows,num)=>rows.filter(x=>digits(x['WhatsApp Number'])===num).pop();\nconst r=num?latest($input.all().map(i=>i.json),num):null;\nreturn [{json:r?{found:true,num,name:r['Name']}:{found:false}}];"
+      },
+      "id": "2419dff9-c96b-489f-92d8-55f05ab3c4a7",
+      "name": "Find Renewing Member",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        1808
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f",
+              "leftValue": "={{ $json.found }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "aff49efe-e7a3-4553-94c9-30f403c050ac",
+      "name": "Member Found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        656,
+        1808
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "Renewal",
+        "completionMessage": "This number is not registered. Please ask the gym staff.",
+        "options": {}
+      },
+      "id": "18937558-6cc4-4ffd-9108-801f9a495d6f",
+      "name": "Not Found",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 1,
+      "position": [
+        880,
+        1952
+      ],
+      "webhookId": "9247ee59-136d-4b2e-9cb7-b5734ddbb3ab"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "PASTE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Plans"
+        },
+        "options": {}
+      },
+      "id": "5220df80-2050-4e18-baee-0e01d7e115b8",
+      "name": "Read Plans Renewal",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        880,
+        1808
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const o=$input.all().map(i=>i.json).filter(p=>p.Plan&&Number(p.Months)>0&&Number(p.Price)>0&&p.Active!=='No').map(p=>({option:`${String(p.Plan).trim()} - Rs ${p.Price}`}));\nreturn [{json:{fields:[{fieldLabel:'Plan',fieldType:'dropdown',fieldOptions:{values:o},requiredField:true}]}}];"
+      },
+      "id": "374b9604-440e-4048-8ded-8cd097cb052d",
+      "name": "Renewal Options",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1104,
+        1808
+      ]
+    },
+    {
+      "parameters": {
+        "defineForm": "json",
+        "jsonOutput": "={{ JSON.stringify($json.fields) }}",
+        "options": {}
+      },
+      "id": "46c46608-a7b1-4b19-a552-a0091bd49a43",
+      "name": "Choose Plan",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 1,
+      "position": [
+        1328,
+        1808
+      ],
+      "webhookId": "1c9e2f81-1b3e-442d-a867-6c16376126f2"
+    },
+    {
+      "parameters": {
+        "jsCode": "const c=$('Choose Plan').first().json['Plan'];\nconst p=$('Read Plans Renewal').all().map(i=>i.json).find(x=>`${String(x.Plan).trim()} - Rs ${x.Price}`===c);\nconst m=$('Find Renewing Member').first().json;\nreturn [{json:{body:{amount:Math.round(Number(p.Price)*100),currency:'INR',description:'Gym renewal: '+p.Plan,customer:{name:m.name,contact:'+'+m.num},notes:{phone:m.num,plan:String(p.Plan).trim(),months:String(p.Months)}}}}];"
+      },
+      "id": "0b18413b-bb31-4504-9a5e-904b6721aa59",
+      "name": "Build Payment",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1536,
+        1808
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.razorpay.com/v1/payment_links",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {}
+      },
+      "id": "18d40a79-e815-4e8b-9006-d44b69a78a28",
+      "name": "Create Payment Link",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1760,
+        1808
+      ],
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "redirect",
+        "redirectUrl": "={{ $json.short_url }}",
+        "options": {}
+      },
+      "id": "afd7d9ee-df31-492b-979f-70265e65f034",
+      "name": "Go To Payment",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 1,
+      "position": [
+        1984,
+        1808
+      ],
+      "webhookId": "594e997e-7c74-4839-9565-b6afe85511dc"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "razorpay-paid",
+        "options": {}
+      },
+      "id": "9d88385e-ca1a-4d52-8bb7-4fb70582df1c",
+      "name": "Razorpay Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        2304
+      ],
+      "webhookId": "33564623-d4ce-498e-bd71-a561766e3244"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.razorpay.com/v1/payment_links/{{ encodeURIComponent($json.body.payload.payment_link.entity.id) }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "options": {}
+      },
+      "id": "29bdedde-c194-4294-8487-405ae8b32844",
+      "name": "Verify Payment",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        224,
+        2304
+      ],
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "PASTE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Payments"
+        },
+        "options": {}
+      },
+      "id": "6a190941-26a3-46fc-b985-bf7b4be74e62",
+      "name": "Read Payments",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        448,
+        2304
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "PASTE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Members"
+        },
+        "options": {}
+      },
+      "id": "1e8b34ca-ade1-4656-9feb-e13bf6c1a3e7",
+      "name": "Read Members Paid",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        656,
+        2304
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const digits=v=>{let d=String(v||'').replace(/\\D/g,'').replace(/^0+/,'');return d.length===10?'91'+d:d;};\nconst parse=s=>{s=String(s||'').trim();let m=s.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})$/);if(m)return Date.UTC(+m[1],m[2]-1,+m[3]);m=s.match(/^(\\d{1,2})[\\/-](\\d{1,2})[\\/-](\\d{4})$/);return m?Date.UTC(+m[3],m[2]-1,+m[1]):null;};\nconst expiry=r=>{const s=parse(r['Start Date']),n=Number(r.months);if(s===null||!n)return null;const d=new Date(s),day=d.getUTCDate();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+n);const last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();d.setUTCDate(Math.min(day,last));return d.getTime();};\nconst iso=t=>new Date(t).toISOString().slice(0,10);\nconst today=$now.setZone('Asia/Kolkata').toFormat('yyyy-MM-dd');\nconst p=$('Verify Payment').first().json;\nif(p.status!=='paid'||!p.notes?.phone) return [];\nif($('Read Payments').all().some(i=>i.json['Link ID']===p.id)) return [];\nconst latest=(rows,num)=>rows.filter(x=>digits(x['WhatsApp Number'])===num).pop();\nconst r=latest($input.all().map(i=>i.json),p.notes.phone);\nif(!r) return [];\nconst now=parse(today),s=parse(r['Start Date']);\nlet old=null;\nif(r['Payment Status']==='Paid'&&s!==null){old=parse(r['Expiry Date']);}\nlet base=old!==null&&old>now?old:now;\nif(r['Payment Status']==='Pending'&&s!==null&&s<=now&&expiry({'Start Date':iso(s),months:p.notes.months})>=now) base=s;\nconst end=iso(expiry({'Start Date':iso(base),months:p.notes.months}));\nreturn [{json:{'Date':today,'Name':r['Name'],'WhatsApp Number':r['WhatsApp Number'],'Plan':p.notes.plan,'Amount':p.amount_paid/100,'Link ID':p.id,'Start Date':iso(base),'Expiry Date':end}}];"
+      },
+      "id": "8b91ad83-874d-4995-8099-ba7aebed7b1c",
+      "name": "Extend Membership",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        2304
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "PASTE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Payments"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "14c79f65-142f-4917-be1d-e4e7a012d7c6",
+      "name": "Log Payment",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1104,
+        2304
+      ],
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const digits=v=>{let d=String(v||'').replace(/\\D/g,'').replace(/^0+/,'');return d.length===10?'91'+d:d;};\nconst parse=s=>{s=String(s||'').trim();let m=s.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})$/);if(m)return Date.UTC(+m[1],m[2]-1,+m[3]);m=s.match(/^(\\d{1,2})[\\/-](\\d{1,2})[\\/-](\\d{4})$/);return m?Date.UTC(+m[3],m[2]-1,+m[1]):null;};\nconst expiry=r=>{const s=parse(r['Start Date']),n=Number(r.months);if(s===null||!n)return null;const d=new Date(s),day=d.getUTCDate();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+n);const last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();d.setUTCDate(Math.min(day,last));return d.getTime();};\nconst iso=t=>new Date(t).toISOString().slice(0,10);\nconst today=$now.setZone('Asia/Kolkata').toFormat('yyyy-MM-dd');\nconst latest=(rows,num)=>rows.filter(x=>digits(x['WhatsApp Number'])===num).pop();\nconst INACTIVE_DAYS=60;\nconst lapsed=r=>{const e=expiry(r)??parse(r['Expiry Date']);return r['Payment Status']==='Paid'&&e!==null&&(parse(today)-e)/86400000>INACTIVE_DAYS;};\nconst x=$('Extend Membership').first().json;\nconst r=latest($('Read Members Paid').all().map(i=>i.json),digits(x['WhatsApp Number']));\nconst d={'Plan':x.Plan,'Start Date':x['Start Date'],'Expiry Date':x['Expiry Date'],'Payment Status':'Paid','Last Reminder Sent':''};\nif(lapsed(r)) return [{json:{'Name':r['Name'],'WhatsApp Number':r['WhatsApp Number'],...d,'Opt Out':r['Opt Out']||'No'}}];\nreturn [{json:{row_number:r.row_number,...d}}];"
+      },
+      "id": "6ea798e5-4cca-4b1d-bc40-047e2d845bdb",
+      "name": "Member Update",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1328,
+        2304
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "PASTE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Members"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "row_number"
+          ],
+          "schema": []
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "800a51bf-85cf-4fe7-af2b-812eb3fa6895",
+      "name": "Update Member",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1536,
+        2304
+      ],
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "phoneNumberId": "PASTE_PHONE_NUMBER_ID",
+        "recipientPhoneNumber": "={{ String($('Extend Membership').first().json['WhatsApp Number']).replace(/\\D/g,'').replace(/^(\\d{10})$/,'91$1') }}",
+        "template": "gym_payment_received|en",
+        "components": {
+          "component": [
+            {
+              "bodyParameters": {
+                "parameter": [
+                  {
+                    "text": "={{ $('Extend Membership').first().json.Name }}"
+                  },
+                  {
+                    "text": "={{ $('Extend Membership').first().json.Plan }}"
+                  },
+                  {
+                    "text": "={{ $('Extend Membership').first().json['Expiry Date'] }}"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "id": "f5849079-9f0b-40c5-8551-3f80c6add2b2",
+      "name": "Send Receipt",
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1,
+      "position": [
+        1760,
+        2304
+      ],
+      "retryOnFail": true,
+      "webhookId": "232fdbc8-7625-495b-bbcd-3fba0d5aacb3"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d",
+              "leftValue": "={{ !!$json.row_number }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "34020b3e-e2fc-4a55-8797-46ec1b383901",
+      "name": "Existing Signup?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1536,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1qiTyMJYtZDpLnQBq-q5QmZpt_p62nq3xwJ6WNNPzDkU",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1107661670,
+          "mode": "list",
+          "cachedResultName": "Members",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1qiTyMJYtZDpLnQBq-q5QmZpt_p62nq3xwJ6WNNPzDkU/edit#gid=1107661670"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "row_number"
+          ],
+          "schema": [
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "WhatsApp Number",
+              "displayName": "WhatsApp Number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Plan",
+              "displayName": "Plan",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Start Date",
+              "displayName": "Start Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Expiry Date",
+              "displayName": "Expiry Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Payment Status",
+              "displayName": "Payment Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Last Reminder Sent",
+              "displayName": "Last Reminder Sent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Opt Out",
+              "displayName": "Opt Out",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "a73756b0-e187-4917-818f-42fef306c0ed",
+      "name": "Update Signup",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1760,
+        208
+      ],
+      "retryOnFail": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "gudMRT6ZtyOEAFHi",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d",
+              "leftValue": "={{ !!$json.row_number }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "80a7f7e5-885a-4b69-bcd1-013f2762bb2b",
+      "name": "Still a Member?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1424,
+        2448
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "PASTE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Members"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "8628431c-05d4-4174-99d8-c2ae413ec3d5",
+      "name": "Add Returning Member",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1648,
+        2448
+      ],
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "p",
+              "leftValue": "={{ $json.pending }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ae0080a9-7da7-4bd4-a22f-e518f31d22c8",
+      "name": "Payment Pending?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1088,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "phoneNumberId": "PASTE_PHONE_NUMBER_ID",
+        "recipientPhoneNumber": "={{ $('Not Opted Out').item.json.num }}",
+        "template": "gym_payment_pending|en",
+        "components": {
+          "component": [
+            {
+              "bodyParameters": {
+                "parameter": [
+                  {
+                    "text": "={{ $('Not Opted Out').item.json.name }}"
+                  },
+                  {
+                    "text": "={{ $('Not Opted Out').item.json.plan }}"
+                  },
+                  {
+                    "text": "={{ $('Not Opted Out').item.json.amount }}"
+                  },
+                  {
+                    "text": "={{ $('Gym Settings').first().json.payLink }}"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "id": "1baaffe3-b20a-4f49-97c8-7feab46e19ab",
+      "name": "Remind Pending",
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1,
+      "position": [
+        1520,
+        320
+      ],
+      "retryOnFail": true,
+      "webhookId": "a6d67dc9-1657-4ef1-9b8b-1d9b8e6508c2",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0",
+              "name": "gymName",
+              "value": "Your Gym Name",
+              "type": "string"
+            },
+            {
+              "id": "1",
+              "name": "ownerNumber",
+              "value": "91XXXXXXXXXX",
+              "type": "string"
+            },
+            {
+              "id": "2",
+              "name": "payLink",
+              "value": "your-upi-id@bank",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "088ca942-74f2-414d-b38a-304199848b46",
+      "name": "Payment Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1760,
+        2112
+      ]
+    },
+    {
+      "parameters": {
+        "phoneNumberId": "PASTE_PHONE_NUMBER_ID",
+        "recipientPhoneNumber": "={{ $('Payment Settings').first().json.ownerNumber }}",
+        "template": "gym_owner_payment|en",
+        "components": {
+          "component": [
+            {
+              "bodyParameters": {
+                "parameter": [
+                  {
+                    "text": "={{ $('Extend Membership').first().json.Name }}"
+                  },
+                  {
+                    "text": "={{ $('Extend Membership').first().json.Amount }}"
+                  },
+                  {
+                    "text": "={{ $('Extend Membership').first().json.Plan }}"
+                  },
+                  {
+                    "text": "={{ $('Extend Membership').first().json['Expiry Date'] }}"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "id": "bce2a89c-f81d-4008-8941-8e8bb8429039",
+      "name": "Notify Owner of Payment",
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1,
+      "position": [
+        2000,
+        2112
+      ],
+      "retryOnFail": true,
+      "webhookId": "b89d64fe-392e-4e6b-8203-3e1ae8160dfe"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Signup Form": {
+      "main": [
+        [
+          {
+            "node": "Read Plans Signup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Plans Signup": {
+      "main": [
+        [
+          {
+            "node": "Build Plan Field",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Plan Field": {
+      "main": [
+        [
+          {
+            "node": "Plan Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Page": {
+      "main": [
+        [
+          {
+            "node": "Read for Signup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read for Signup": {
+      "main": [
+        [
+          {
+            "node": "Prepare Member",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Member": {
+      "main": [
+        [
+          {
+            "node": "Already Registered?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add Member": {
+      "main": [
+        [
+          {
+            "node": "Done Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Already Registered?": {
+      "main": [
+        [
+          {
+            "node": "Done Page",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Existing Signup?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Reminder Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Write Reminder",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every Day 10 AM": {
+      "main": [
+        [
+          {
+            "node": "Gym Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gym Settings": {
+      "main": [
+        [
+          {
+            "node": "Read Plans Daily",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Plans Daily": {
+      "main": [
+        [
+          {
+            "node": "Read Members",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Members": {
+      "main": [
+        [
+          {
+            "node": "Set Expiry Dates",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Find Due Members",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Expiry Dates": {
+      "main": [
+        [
+          {
+            "node": "Save Expiry Dates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Due Members": {
+      "main": [
+        [
+          {
+            "node": "Not Opted Out",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Owner Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Owner Summary": {
+      "main": [
+        [
+          {
+            "node": "Notify Owner",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Not Opted Out": {
+      "main": [
+        [
+          {
+            "node": "Payment Pending?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Reminder": {
+      "main": [
+        [
+          {
+            "node": "Remind Member",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remind Member": {
+      "main": [
+        [
+          {
+            "node": "Mark Sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Sent": {
+      "main": [
+        [
+          {
+            "node": "Save Reminder Date",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Answer Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Answer",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Member Reply": {
+      "main": [
+        [
+          {
+            "node": "Read Plans Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Plans Reply": {
+      "main": [
+        [
+          {
+            "node": "Read for Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read for Reply": {
+      "main": [
+        [
+          {
+            "node": "Match Member",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Match Member": {
+      "main": [
+        [
+          {
+            "node": "Is STOP?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is STOP?": {
+      "main": [
+        [
+          {
+            "node": "Opt Out Row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "AI Answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Opt Out Row": {
+      "main": [
+        [
+          {
+            "node": "Save Opt Out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Answer": {
+      "main": [
+        [
+          {
+            "node": "Send Answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Renew Form": {
+      "main": [
+        [
+          {
+            "node": "Read for Renewal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read for Renewal": {
+      "main": [
+        [
+          {
+            "node": "Find Renewing Member",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Renewing Member": {
+      "main": [
+        [
+          {
+            "node": "Member Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Plans Renewal": {
+      "main": [
+        [
+          {
+            "node": "Renewal Options",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Renewal Options": {
+      "main": [
+        [
+          {
+            "node": "Choose Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Choose Plan": {
+      "main": [
+        [
+          {
+            "node": "Build Payment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Payment": {
+      "main": [
+        [
+          {
+            "node": "Create Payment Link",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Payment Link": {
+      "main": [
+        [
+          {
+            "node": "Go To Payment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Member Found?": {
+      "main": [
+        [
+          {
+            "node": "Read Plans Renewal",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Not Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Razorpay Webhook": {
+      "main": [
+        [
+          {
+            "node": "Verify Payment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Payment": {
+      "main": [
+        [
+          {
+            "node": "Read Payments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Payments": {
+      "main": [
+        [
+          {
+            "node": "Read Members Paid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Members Paid": {
+      "main": [
+        [
+          {
+            "node": "Extend Membership",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extend Membership": {
+      "main": [
+        [
+          {
+            "node": "Log Payment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Payment": {
+      "main": [
+        [
+          {
+            "node": "Member Update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Member Update": {
+      "main": [
+        [
+          {
+            "node": "Still a Member?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Member": {
+      "main": [
+        [
+          {
+            "node": "Payment Settings",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send Receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Existing Signup?": {
+      "main": [
+        [
+          {
+            "node": "Update Signup",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Add Member",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Signup": {
+      "main": [
+        [
+          {
+            "node": "Done Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Still a Member?": {
+      "main": [
+        [
+          {
+            "node": "Update Member",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Add Returning Member",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add Returning Member": {
+      "main": [
+        [
+          {
+            "node": "Payment Settings",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send Receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Payment Pending?": {
+      "main": [
+        [
+          {
+            "node": "Remind Pending",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Write Reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remind Pending": {
+      "main": [
+        [
+          {
+            "node": "Mark Sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Payment Settings": {
+      "main": [
+        [
+          {
+            "node": "Notify Owner of Payment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "84614c02-8930-468f-99de-2bbb83f2337d",
+  "meta": {
+    "instanceId": "e777472bcfeb6ae9700c9d35bf50ddcdacb2a2642e0deea75dcaf3f3fde7496e"
+  },
+  "nodeGroups": [],
+  "id": "g2cJRHycNmJDxMJQ",
+  "tags": []
+}
